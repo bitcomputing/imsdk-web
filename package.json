@@ -1,14 +1,15 @@
 {
   "name": "webim-sdk",
-  "version": "1.9.17",
-  "description": "JuggleIM official Web SDK — high-performance, open-source real-time messaging. Chat, group, live chatroom, moments and RTC signaling over a custom Protobuf/WebSocket protocol. Auto-reconnect, offline messages, TypeScript-first.",
+  "version": "1.9.17-43chat.8",
+  "description": "JuggleIM official Web SDK \u2014 high-performance, open-source real-time messaging. Chat, group, live chatroom, moments and RTC signaling over a custom Protobuf/WebSocket protocol. Auto-reconnect, offline messages, TypeScript-first.",
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "files": [
     "dist",
     "src",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "docs/conversation-business-api_zh.md"
   ],
   "scripts": {
     "release": "npm run release:min && npm run release:es",
@@ -19,7 +20,8 @@
     "publish": "npm run release:es:min && node ./scripts/prod.js && cd release && npm publish",
     "zip": "node ./scripts/zip.js",
     "update:version": "node ./scripts/update-version.js",
-    "build:pb": "npx pbjs -t json-module -w es6 -o ./src/socket/proto.js ./src/socket/connect.proto && node ./scripts/repair-pb.js"
+    "build:pb": "npx pbjs -t json-module -w es6 -o ./src/socket/proto.js ./src/socket/connect.proto && node ./scripts/repair-pb.js",
+    "test": "node --import ./tests/register.mjs --test tests/*.test.mjs"
   },
   "keywords": [
     "im",

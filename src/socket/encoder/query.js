@@ -55,11 +55,12 @@ export default async function getQueryBody({ data, callback, index }, io){
   
   if(utils.isEqual(COMMAND_TOPICS.GET_CONVERSATION, topic)){
     let {  conversation, userId } = data;
-    let { conversationId, conversationType } = conversation;
+    let { conversationId, conversationType, subChannel } = conversation;
     let codec = Proto.lookup('codec.QryConverReq');
     let message = codec.create({ 
       channelType: conversationType,
-      targetId: conversationId
+      targetId: conversationId,
+      subChannel
     });
     targetId = userId;
     buffer = codec.encode(message).finish();
@@ -237,9 +238,9 @@ export default async function getQueryBody({ data, callback, index }, io){
   }
 
   if(utils.isEqual(COMMAND_TOPICS.QUERY_TOP_CONVERSATIONS, topic)){
-    let { time, userId, sortType } = data;
+    let { time, userId, sortType, order } = data;
     let codec = Proto.lookup('codec.QryTopConversReq');
-    let message = codec.create({ startTime: time, sortType });
+    let message = codec.create({ startTime: time, sortType, order });
     targetId = userId;
     buffer = codec.encode(message).finish();
   }
@@ -268,10 +269,11 @@ export default async function getQueryBody({ data, callback, index }, io){
     conversations = utils.isArray(conversations) ? conversations : [conversations];
     let codec = Proto.lookup('codec.ClearUnreadReq');
     let currentUser = io.getCurrentUser();
-    let list = utils.map(conversations, ({ conversationType, conversationId, unreadIndex }) => {
+    let list = utils.map(conversations, ({ conversationType, conversationId, unreadIndex, subChannel }) => {
       return { 
         channelType: conversationType,
         targetId: conversationId,
+        ...(subChannel ? { subChannel } : {}),
         latestReadIndex: currentUser.mentionClearType == 0 ? unreadIndex : 0
       };
     });
@@ -337,10 +339,11 @@ export default async function getQueryBody({ data, callback, index }, io){
   if(utils.isEqual(COMMAND_TOPICS.REMOVE_CONVERSATION, topic)){
     let { conversations, userId } = data;
     conversations = utils.isArray(conversations) ? conversations : [conversations];
-    let list = utils.map(conversations, ({ conversationType, conversationId }) => {
+    let list = utils.map(conversations, ({ conversationType, conversationId, subChannel }) => {
       return { 
         channelType: conversationType,
-        targetId: conversationId 
+        targetId: conversationId,
+        ...(subChannel ? { subChannel } : {}),
       };
     });
     let codec = Proto.lookup('codec.DelConversationReq');

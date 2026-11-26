@@ -10,7 +10,7 @@ async function msgFormat(msg, { currentUser, io }) {
         senderId, unreadIndex, memberCount, referMsg, readCount, msgId, msgTime, 
         msgType, msgContent, type: conversationType, targetId: conversationId, mentionInfo, 
         isSend, msgIndex, isRead, flags, targetUserInfo, groupInfo,
-        grpMemberInfo, destroyTime, lifeTimeAfterRead, readTime, friendInfo
+        grpMemberInfo, destroyTime, lifeTimeAfterRead, readTime, friendInfo, subChannel
     } = msg;
   let content = '';
   if (msgContent && msgContent.length > 0) {
@@ -126,6 +126,7 @@ async function msgFormat(msg, { currentUser, io }) {
   let _message = {
     conversationType,
     conversationId,
+    ...(subChannel ? { subChannel } : {}),
     conversationTitle: '',
     conversationPortrait: '',
     conversationExts: {},
@@ -236,11 +237,12 @@ async function msgFormat(msg, { currentUser, io }) {
 
   if (utils.isEqual(MESSAGE_TYPE.CLEAR_UNREAD, msgType)) {
     let { conversations } = content;
-    conversations = utils.map(conversations, ({ channel_type, target_id, latest_read_index }) => {
+    conversations = utils.map(conversations, ({ channel_type, target_id, latest_read_index, sub_channel }) => {
       return {
         conversationType: channel_type,
         conversationId: target_id,
         unreadIndex: latest_read_index,
+        ...(sub_channel ? { subChannel: sub_channel } : {}),
       };
     });
     utils.extend(content, { conversations });
@@ -274,6 +276,7 @@ async function msgFormat(msg, { currentUser, io }) {
       return {
         conversationId: item.target_id,
         conversationType: item.channel_type,
+        ...(item.sub_channel ? { subChannel: item.sub_channel } : {}),
         time: msg.msgTime
       }
     });
@@ -414,6 +417,7 @@ async function formatConversations(conversations, options = {}) {
       }
       
       let { topic, currentUser, io } = options;
+      const { business } = conversation;
 
       utils.extend(msg, { targetId });
       unreadCount = unreadCount || 0;
@@ -482,6 +486,8 @@ async function formatConversations(conversations, options = {}) {
         };
       }
       return {
+        ...(business?.type ? { business } : {}),
+        ...(conversation.subChannel ? { subChannel: conversation.subChannel } : {}),
         conversationType,
         conversationId: targetId,
         unreadCount,

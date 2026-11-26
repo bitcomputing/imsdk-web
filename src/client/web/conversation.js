@@ -10,6 +10,10 @@ export default function(io, emitter){
   3、startTime 非 0 是，直接从服务端获取，并更新到内存中
   */
   let conversationUtils = common.ConversationUtils();
+  const matchesConnection = ({ id, token }) => {
+    const current = io.getCurrentUser({ ignores: [] });
+    return io.isConnected() && current.id === id && current.token === token;
+  };
 
   io.on(SIGNAL_NAME.CMD_CONVERSATION_CHANGED, (message) => {
     if(utils.isEqual(message.name, MESSAGE_TYPE.COMMAND_MSG_EXSET)){
@@ -73,7 +77,7 @@ export default function(io, emitter){
       let { content: { clearTime } } = message;
       let conversations = conversationUtils.get();
       let currentUser = io.getCurrentUser();
-      conversationUtils.read(conversations, currentUser.mentionClearType);
+      conversationUtils.read(conversations, currentUser.mentionClearType, true);
       return emitter.emit(EVENT.CLEAR_TOTAL_UNREADCOUNT, { clearTime });
     }
     if(utils.isEqual(message.name, MESSAGE_TYPE.COMMAND_REMOVE_CONVERS)){
@@ -250,29 +254,24 @@ export default function(io, emitter){
         return reject(error);
       }
 
-      let { count = 50, time = 0, conversationType, order = CONVERSATION_ORDER.FORWARD } = params;
-      order = utils.isEqual(order, CONVERSATION_ORDER.FORWARD) ? CONVERSATION_ORDER.FORWARD : CONVERSATION_ORDER.BACKWARD;
-
-      let user = io.getCurrentUser();
-      let _params = { topic: COMMAND_TOPICS.CONVERSATIONS, time: 0, count, order, userId: user.id, conversationType };
-      utils.extend(_params, params);
+      const { count = 50, time = 0, conversationType, tag, exceptTag, order = CONVERSATION_ORDER.FORWARD } = params;
+      const user = io.getCurrentUser({ ignores: [] });
+      const _params = { topic: COMMAND_TOPICS.CONVERSATIONS, time, count, order, userId: user.id, conversationType, tag, exceptTag };
       io.sendCommand(SIGNAL_CMD.QUERY, _params, (result) => {
+        if (!matchesConnection(user)) return reject(ErrorType.CONNECTION_NOT_READY);
+        if (!result) return reject(ErrorType.CONNECTION_NOT_READY);
         let { code, msg } = result;
         if(!utils.isEqual(ErrorType.COMMAND_SUCCESS.code, code)){
           return reject({code, msg});
         }
-        if(!utils.isUndefined(conversationType)){
-          let list = utils.map(result.conversations, (item) => {
-            let { unreadCount } = item;
-            item.unreadCount = unreadCount < 0 ? 0 : unreadCount;
-            return item;
-          });
-          return resolve(utils.clone({ conversations: list.reverse(), isFinished: result.isFinished }));
+        const { conversations, isFinished } = result;
+        if (utils.isUndefined(conversationType)) conversationUtils.setSynced();
+        if (!utils.isUndefined(conversationType)) {
+          conversations.forEach(row => { row.unreadCount = Math.max(0, row.unreadCount); });
+          conversations.reverse();
         }
-        let { conversations } = result;
-        conversationUtils.setSynced();
         conversationUtils.add(conversations);
-        resolve({ conversations: utils.clone(conversations), isFinished: result.isFinished });
+        resolve({ conversations: utils.clone(conversations), isFinished });
       });
     });
   };
@@ -308,16 +307,20 @@ export default function(io, emitter){
       let user = io.getCurrentUser();
       let data = { topic: COMMAND_TOPICS.REMOVE_CONVERSATION, conversations, userId: user.id };
       io.sendCommand(SIGNAL_CMD.QUERY, data, (result) => {
+        if (!result || result.code !== ErrorType.COMMAND_SUCCESS.code) {
+          return reject(result || ErrorType.CONNECTION_NOT_READY);
+        }
+        if (io.getCurrentUser().id !== user.id) {
+          return reject(ErrorType.CONNECTION_NOT_READY);
+        }
         let list = utils.isArray(conversations) ? conversations : [conversations];
         let config = io.getConfig();
-        let { timestamp, code } = result;
+        let { timestamp } = result;
         list = utils.map(list, (item) => {
           item.time = timestamp;
           return item;
         });
-        if(utils.isEqual(ErrorType.COMMAND_SUCCESS.code, code)){
-          common.updateSyncTime({ isSender: true,  sentTime: timestamp, io });
-        }
+        common.updateSyncTime({ isSender: true, sentTime: timestamp, io });
         if(!config.isPC){
           let msg = { name: MESSAGE_TYPE.COMMAND_REMOVE_CONVERS, content: { conversations: list } };
           io.emit(SIGNAL_NAME.CMD_CONVERSATION_CHANGED, msg);
@@ -355,14 +358,15 @@ export default function(io, emitter){
       if(!utils.isEmpty(error)){
         return reject(error);
       }
-      let user = io.getCurrentUser();
+      const user = io.getCurrentUser({ ignores: [] });
       let data = { topic: COMMAND_TOPICS.GET_CONVERSATION, conversation, userId: user.id };
       io.sendCommand(SIGNAL_CMD.QUERY, data, ({ code, msg, conversation }) => {
+        if (!matchesConnection(user)) return reject(ErrorType.CONNECTION_NOT_READY);
         if(code){
           return reject({ code, msg })
         }
         if(!utils.isEmpty(conversation)){
-          conversationUtils.update(conversation);
+          conversationUtils.add([utils.clone(conversation)]);
         }
         resolve({ conversation });
       });
@@ -426,10 +430,11 @@ export default function(io, emitter){
 
       params = params || {};
       let { count = 50, time = 0 } = params;
-      let user = io.getCurrentUser();
+      const user = io.getCurrentUser({ ignores: [] });
       let _params = { topic: COMMAND_TOPICS.QUERY_TOP_CONVERSATIONS, time: 0, count, userId: user.id };
       utils.extend(_params, params);
       io.sendCommand(SIGNAL_CMD.QUERY, _params, (result) => {
+        if (!matchesConnection(user)) return reject(ErrorType.CONNECTION_NOT_READY);
         let { code, msg } = result;
         if(!utils.isEqual(ErrorType.COMMAND_SUCCESS.code, code)){
           return reject({code, msg});
@@ -448,13 +453,22 @@ export default function(io, emitter){
       let data = { topic: COMMAND_TOPICS.CLEAR_UNREAD };
       utils.extend(data, { conversations, userId: user.id });
       io.sendCommand(SIGNAL_CMD.QUERY, data, (result) => {
-        let { timestamp, code } = result;
-        if(utils.isEqual(ErrorType.COMMAND_SUCCESS.code, code)){
-          common.updateSyncTime({ isSender: true,  sentTime: timestamp, io });  
+        if (!result || result.code !== ErrorType.COMMAND_SUCCESS.code) {
+          return reject(result || ErrorType.CONNECTION_NOT_READY);
         }
+        if (io.getCurrentUser().id !== user.id) {
+          return reject(ErrorType.CONNECTION_NOT_READY);
+        }
+        let { timestamp } = result;
+        common.updateSyncTime({ isSender: true, sentTime: timestamp, io });
         let config = io.getConfig();
         if(!config.isPC){
-          let msg = { name: MESSAGE_TYPE.CLEAR_UNREAD, content: { conversations } };
+          let cleared = conversations;
+          if (user.mentionClearType != 0) {
+            const all = row => ({ ...row, unreadIndex: 0 });
+            cleared = Array.isArray(conversations) ? conversations.map(all) : all(conversations);
+          }
+          let msg = { name: MESSAGE_TYPE.CLEAR_UNREAD, content: { conversations: cleared } };
           io.emit(SIGNAL_NAME.CMD_CONVERSATION_CHANGED, msg);
         }
         resolve();
@@ -494,7 +508,7 @@ export default function(io, emitter){
       io.sendCommand(SIGNAL_CMD.QUERY, data, () => {
         let conversations = conversationUtils.get();
         let currentUser = io.getCurrentUser();
-        conversationUtils.read(conversations, currentUser.mentionClearType);
+        conversationUtils.read(conversations, currentUser.mentionClearType, true);
         resolve();
       });
     });
@@ -536,11 +550,12 @@ export default function(io, emitter){
   };
 
   function createConversation(message){
-    let { conversationId, conversationType, conversationTitle, conversationPortrait, conversationExts, mentionInfo, messageId } = message;
+    let { conversationId, conversationType, conversationTitle, conversationPortrait, conversationExts, mentionInfo, messageId, subChannel } = message;
 
     let $conversation = {
       conversationId,
       conversationType,
+      ...(subChannel ? { subChannel } : {}),
       conversationTitle, 
       conversationPortrait,
       conversationExts,

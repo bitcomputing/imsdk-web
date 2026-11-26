@@ -26,10 +26,12 @@ export default async function getQueryAckBody(stream, { cache, currentUser, io }
   }
 
   if (utils.isInclude([COMMAND_TOPICS.CONVERSATIONS, COMMAND_TOPICS.PUBLIC_CONVERSATIONS, COMMAND_TOPICS.SYNC_CONVERSATIONS, COMMAND_TOPICS.QUERY_TOP_CONVERSATIONS], topic)) {
+    if (code !== ErrorType.COMMAND_SUCCESS.code) return { code, timestamp, index };
     result = await getConversationsHandler(index, data, { topic, currentUser, io });
   }
 
   if (utils.isEqual(topic, COMMAND_TOPICS.GET_CONVERSATION)) {
+    if (code !== ErrorType.COMMAND_SUCCESS.code) return { code, timestamp, index };
     result = await getConversationHandler(index, data, { currentUser, io });
   }
 

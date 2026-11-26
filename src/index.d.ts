@@ -223,7 +223,21 @@ declare class Message {
   unreadCount?: number;
   reactions?: any;
 }
+export type ConversationBusinessType = string;
+export interface ConversationBusiness {
+  type: ConversationBusinessType;
+  businessId?: string;
+  avatarIds?: string[];
+  readOnly?: boolean;
+}
+export interface ConversationListResult {
+  conversations: Conversation[];
+  isFinished: boolean;
+}
+
 declare class Conversation {
+  business?: ConversationBusiness;
+  subChannel?: string;
   conversationId: string;
   conversationType: number;
   conversationTitle?: string;
@@ -234,6 +248,7 @@ declare class Conversation {
   isTop?: boolean;
   latestReadIndex?: number;
   latestUnreadIndex?: number;
+  unreadIndex?: number;
   undisturbType?: number;
   sortTime?: number;
   unreadCount?: number;
@@ -252,6 +267,7 @@ declare class Chatroom {
 }
 
 interface GetConversationOptions {
+  conversationType?: number;
   order?: number;
   count?: number;
   time?: number;
@@ -375,14 +391,14 @@ declare class IMProvider {
   getChatroomAttributes: (chatroom: Chatroom) => Promise<Chatroom>;
   removeChatroomAttributes: (chatroom: Chatroom) => Promise<any>;
   getAllChatRoomAttributes: (chatroom: Chatroom) => Promise<Chatroom>;
-  getConversations: (options?: GetConversationOptions) => Promise<{ conversations: Conversation[], isFinished: boolean }>;
+  getConversations: (options?: GetConversationOptions) => Promise<ConversationListResult>;
   removeConversation: (conversations: Conversation[]) => Promise<any>;
   insertConversation: (conversation: Conversation) => Promise<any>;
-  getConversation: (conversation: Conversation) => Promise<Conversation>;
+  getConversation: (conversation: Conversation) => Promise<{ conversation: Conversation }>;
   markUnread: (conversation: Conversation) => Promise<any>;
   disturbConversation: (conversation: Conversation | Conversation[]) => Promise<any>;
   setTopConversation: (conversation: Conversation | Conversation[]) => Promise<any>;
-  getTopConversations: () => Promise<{ conversations: Conversation[] }>;
+  getTopConversations: (params?: { time?: number; sortType?: number; order?: number }) => Promise<{ conversations: Conversation[]; isFinished: boolean }>;
   clearUnreadcount: (conversation: Conversation | Conversation[]) => Promise<any>;
   getTotalUnreadcount: (options?: GetTotalOptions) => Promise<TotalUnreadResult>;
   clearTotalUnreadcount: () => Promise<any>;

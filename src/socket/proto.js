@@ -876,7 +876,14 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
             type: "string",
             id: 8
           }
-        }
+        },
+        reserved: [
+          [
+            9,
+            9
+          ],
+          "includeBusiness"
+        ]
       },
       QryConversationsResp: {
         fields: {
@@ -889,7 +896,19 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
             type: "bool",
             id: 2
           }
-        }
+        },
+        reserved: [
+          [
+            3,
+            3
+          ],
+          "businessVersion",
+          [
+            4,
+            4
+          ],
+          "pairHasNew"
+        ]
       },
       ClearUnreadReq: {
         fields: {
@@ -1001,15 +1020,26 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
             type: "ConverTag",
             id: 20
           },
-          grpInfo: {
-            type: "GrpMemberInfo",
+          subChannel: {
+            type: "string",
             id: 21
           },
           friendInfo: {
             type: "FriendInfo",
             id: 22
+          },
+          business: {
+            type: "ConversationBusiness",
+            id: 23
           }
-        }
+        },
+        reserved: [
+          [
+            24,
+            24
+          ],
+          "seenState"
+        ]
       },
       Mentions: {
         fields: {
@@ -1606,7 +1636,14 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
             type: "int32",
             id: 3
           }
-        }
+        },
+        reserved: [
+          [
+            4,
+            4
+          ],
+          "includeBusiness"
+        ]
       },
       TopConverSortType: {
         values: {
@@ -1648,6 +1685,10 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           channelType: {
             type: "ChannelType",
             id: 2
+          },
+          subChannel: {
+            type: "string",
+            id: 5
           }
         }
       },
@@ -2530,6 +2571,27 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           isOnline: {
             type: "bool",
             id: 2
+          }
+        }
+      },
+      ConversationBusiness: {
+        fields: {
+          type: {
+            type: "string",
+            id: 1
+          },
+          businessId: {
+            type: "string",
+            id: 2
+          },
+          avatarIds: {
+            rule: "repeated",
+            type: "string",
+            id: 3
+          },
+          readOnly: {
+            type: "bool",
+            id: 4
           }
         }
       }

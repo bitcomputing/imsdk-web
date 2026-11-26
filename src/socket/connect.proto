@@ -284,11 +284,17 @@ message QryConversationsReq{
     ChannelType channelType = 6;
     string tag = 7;
     string exceptTag = 8;
+    reserved 9;
+    reserved "includeBusiness";
 }
 
 message QryConversationsResp{
     repeated Conversation conversations = 1;
     bool isFinished = 2;
+    reserved 3;
+    reserved "businessVersion";
+    reserved 4;
+    reserved "pairHasNew";
 }
 message ClearUnreadReq{
     repeated Conversation conversations = 1;
@@ -320,8 +326,11 @@ message Conversation{
     string latestReadMsgId = 18;
     int64 latestReadMsgTime = 19;
     repeated ConverTag converTags = 20;
-    GrpMemberInfo grpInfo = 21;
+    string subChannel = 21;
     FriendInfo friendInfo = 22;
+    ConversationBusiness business = 23;
+    reserved 24;
+    reserved "seenState";
 }
 
 message Mentions{
@@ -523,6 +532,8 @@ message QryTopConversReq{
     int64 startTime = 1;
     TopConverSortType sortType = 2;
     int32 order = 3;
+    reserved 4;
+    reserved "includeBusiness";
 }
 enum TopConverSortType{
     ByTopTime = 0;
@@ -538,6 +549,7 @@ message DelHisMsgsReq{
 message QryConverReq{
   string targetId = 1;
   ChannelType channelType = 2;
+  string subChannel = 5;
 }
 
 message SyncChatroomAttResp{
@@ -860,4 +872,11 @@ message UserStatus{
 message UserOnlineItem {
   string userId = 1;
   bool isOnline = 2;
+}
+
+message ConversationBusiness {
+    string type = 1;
+    string businessId = 2;
+    repeated string avatarIds = 3;
+    bool readOnly = 4;
 }

@@ -10,6 +10,7 @@ let pkg = `
   "description": "JuggleChat SDK, IM, Chat",
   "main": "index.js",
   "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts", "README.md", "docs/conversation-business-api_zh.md"],
   "scripts": { },
   "author": "sxiaomahou"
 }
@@ -19,6 +20,8 @@ let readme = `
 ### JuggleChat Web SDK
 
 官网: [https://juggle.im/](https://juggle.im/)
+
+43Chat 扩展：[业务会话协议与 Web SDK 接入说明](docs/conversation-business-api_zh.md)。
 
 `;
 
@@ -42,3 +45,9 @@ fs.writeFileSync(`${dir}/package.json`, pkg);
 
 // 写入 README.md
 fs.writeFileSync(`${dir}/README.md`, readme);
+// Ship consumer contract with the local release package.
+const consumerDoc = path.join(__dirname, '../docs/conversation-business-api_zh.md');
+if (fs.existsSync(consumerDoc)) {
+  fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
+  fs.copyFileSync(consumerDoc, path.join(dir, 'docs/conversation-business-api_zh.md'));
+}

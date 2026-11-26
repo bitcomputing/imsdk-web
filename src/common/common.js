@@ -226,21 +226,24 @@ let getMsgFlag = (name, option = {}) => {
 function ConversationUtils(){
   let conversations = [];
   let isSynced = false;
+  const inferredReadPositions = new WeakSet();
+  const sameConversation = (a, b) => utils.isEqual(a.conversationType, b.conversationType) &&
+    utils.isEqual(a.conversationId, b.conversationId) && (a.subChannel || '') === (b.subChannel || '');
   let isExisted = (item) => {
-    let index = utils.find(conversations, ({ conversationType, conversationId }) => {
-      return utils.isEqual(item.conversationType, conversationType) && utils.isEqual(item.conversationId, conversationId);
-    });
+    let index = utils.find(conversations, conversation => sameConversation(item, conversation));
     return index > -1;
   };
   let update = (list, option) => {
     option = option || { isAdd: false };
     list = utils.isArray(list) ? list : [list];
     utils.forEach(list, (item) => {
-      let index = utils.find(conversations, ({ conversationType, conversationId }) => {
-        return utils.isEqual(item.conversationType, conversationType) && utils.isEqual(item.conversationId, conversationId);
-      });
+      let index = utils.find(conversations, conversation => sameConversation(item, conversation));
       let conversation = item;
       let { latestMessage, updatedTime, conversationExts, mentions, undisturbType } = item;
+      const snapshot = option.isAdd && Number.isSafeInteger(item.latestReadIndex) &&
+        Number.isSafeInteger(item.latestUnreadIndex);
+      const newerCachedMessage = snapshot && index !== -1 && conversations[index].latestUnreadIndex > item.latestUnreadIndex;
+      if (newerCachedMessage) latestMessage = conversations[index].latestMessage;
       
       let tags = latestMessage.tags;
       let messageName = latestMessage.name;
@@ -282,6 +285,7 @@ function ConversationUtils(){
           mentions,
           updatedTime,
           undisturbType,
+          ...(snapshot && item.business ? { business: item.business } : {}),
         });
       }else{
         if(!option.isAdd){
@@ -289,6 +293,7 @@ function ConversationUtils(){
           var newUnreadIndex = latestMessage.unreadIndex || conversation.latestUnreadIndex;
           conversation.latestUnreadIndex = newUnreadIndex;
           conversation.latestReadIndex = newUnreadIndex - 1;
+          inferredReadPositions.add(conversation);
         }
       }
 
@@ -298,8 +303,13 @@ function ConversationUtils(){
         unreadCount = 0;
         latestMessage = conversation.latestMessage;
       }
-      if(!isSender && msgFlag.isCount){
-        latestUnreadIndex = latestMessage.unreadIndex || latestUnreadIndex;
+      if (snapshot) {
+        latestUnreadIndex = Math.max(latestUnreadIndex, item.latestUnreadIndex);
+        latestReadIndex = inferredReadPositions.has(conversation) ? item.latestReadIndex : Math.max(latestReadIndex, item.latestReadIndex);
+        inferredReadPositions.delete(conversation);
+        unreadCount = latestUnreadIndex - latestReadIndex;
+      } else if(!isSender && msgFlag.isCount){
+        latestUnreadIndex = Math.max(latestUnreadIndex, latestMessage.unreadIndex || 0);
         unreadCount = latestUnreadIndex - latestReadIndex;
       }
 
@@ -316,7 +326,7 @@ function ConversationUtils(){
         utils.extend(conversation, { tags });
       }
 
-      let sortTime = latestMessage.sentTime || conversation.sortTime;
+      let sortTime = snapshot && !newerCachedMessage ? (item.sortTime ?? latestMessage.sentTime) : (latestMessage.sentTime || conversation.sortTime);
       // 如果是自己发发送的群发消息不更新会话列表, 自己本地发送的消息通过 isMass 区分，接收或同步消息通过消息位计算
       if((latestMessage.isMass && isSender)){
         sortTime = conversation.sortTime;
@@ -340,13 +350,14 @@ function ConversationUtils(){
   };
   let remove = (item) => {
     let _conver = item;
-    let index = utils.find(conversations, ({ conversationType, conversationId, latestMessage = {} }) => {
+    let index = utils.find(conversations, (conversation) => {
+      let { latestMessage = {} } = conversation;
       let isMatched = true;
       // 删除会话指令中包含 time，用来判断是否是过期的删除指令
       if(item.time > 0){
         isMatched = item.time >= latestMessage.sentTime;
       }
-      return isMatched && utils.isEqual(item.conversationType, conversationType) && utils.isEqual(item.conversationId, conversationId);
+      return isMatched && sameConversation(item, conversation);
     });
     if(!utils.isEqual(index, -1)){
       let arrs = conversations.splice(index, 1);
@@ -359,9 +370,7 @@ function ConversationUtils(){
     conversations.length = 0;
   };
   let relpace = (conversation) => {
-    let index = utils.find(conversations, ({ conversationType, conversationId }) => {
-      return utils.isEqual(conversation.conversationType, conversationType) && utils.isEqual(conversation.conversationId, conversationId);
-    });
+    let index = utils.find(conversations, item => sameConversation(conversation, item));
     if(!utils.isEqual(index, -1)){
       utils.extend(conversations[index], conversation);
     }
@@ -389,29 +398,29 @@ function ConversationUtils(){
     return conversations;
   };
   let getPer = (conversation) => {
-    let index = utils.find(conversations, ({ conversationType, conversationId }) => {
-      return utils.isEqual(conversation.conversationType, conversationType) && utils.isEqual(conversation.conversationId, conversationId);
-    });
+    let index = utils.find(conversations, item => sameConversation(conversation, item));
     return conversations[index] || {};
   };
   let isSync = () => {
     return isSynced;
   };
-  let read = (list, mentionClearType) => {
+  let read = (list, mentionClearType, clearTotal = false) => {
     list = utils.isArray(list) ? list : [list];
     let _list = [];
     utils.forEach(list, (item) => {
-      let index = utils.find(conversations, ({ conversationType, conversationId }) => {
-        return utils.isEqual(item.conversationType, conversationType) && utils.isEqual(item.conversationId, conversationId);
-      });
+      let index = utils.find(conversations, conversation => sameConversation(item, conversation));
       if(index > -1){
-        conversations[index].latestReadIndex = item.unreadIndex;
-        conversations[index].unreadCount = 0;
+        const conversation = conversations[index];
+        const latest = Number(conversation.latestUnreadIndex) || 0;
+        const position = clearTotal || !item.unreadIndex ? latest : Number(item.unreadIndex);
+        conversation.latestReadIndex = inferredReadPositions.has(conversation) ? position : Math.max(Number(conversation.latestReadIndex) || 0, position);
+        inferredReadPositions.delete(conversation);
+        conversation.unreadCount = Math.max(0, latest - conversation.latestReadIndex);
         if(mentionClearType == 0){
-          conversations[index].mentions = {};
+          conversation.mentions = {};
         }
-        conversations[index].unreadTag = UNREAD_TAG.READ;
-        _list.push(conversations[index]);
+        conversation.unreadTag = UNREAD_TAG.READ;
+        _list.push(conversation);
       }
     });
     return _list;

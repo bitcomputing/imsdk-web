@@ -1,3 +1,5 @@
+43Chat 扩展：[业务会话协议与 Web SDK 接入说明](docs/conversation-business-api_zh.md)（通过 `conversationBusiness: true` 启用，需配套 IM 服务）。
+
 <div align="center">
   <img src="res/logo.png" alt="JuggleIM" width="120" />
 
