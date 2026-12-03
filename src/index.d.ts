@@ -233,6 +233,9 @@ export interface ConversationBusiness {
 export interface ConversationListResult {
   conversations: Conversation[];
   isFinished: boolean;
+  ownerBusinessList?: boolean;
+  ownerListCursor?: string;
+  pairUnread?: boolean;
 }
 
 declare class Conversation {
@@ -273,6 +276,10 @@ interface GetConversationOptions {
   time?: number;
   tag?: string;
   exceptTag?: string;
+  ownerBusinessList?: boolean;
+  ownerListCursor?: string;
+  kinds?: string[];
+  checkPairUnread?: boolean;
 }
 interface TotalUnreadResult {
   total: number;
@@ -394,7 +401,7 @@ declare class IMProvider {
   getConversations: (options?: GetConversationOptions) => Promise<ConversationListResult>;
   removeConversation: (conversations: Conversation[]) => Promise<any>;
   insertConversation: (conversation: Conversation) => Promise<any>;
-  getConversation: (conversation: Conversation) => Promise<{ conversation: Conversation }>;
+  getConversation: (conversation: Conversation & { ownerBusinessList?: boolean }) => Promise<{ conversation: Conversation }>;
   markUnread: (conversation: Conversation) => Promise<any>;
   disturbConversation: (conversation: Conversation | Conversation[]) => Promise<any>;
   setTopConversation: (conversation: Conversation | Conversation[]) => Promise<any>;

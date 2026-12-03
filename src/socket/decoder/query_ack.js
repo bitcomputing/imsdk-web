@@ -272,9 +272,18 @@ async function getConversationHandler(index, data, options = {}) {
 }
 async function getConversationsHandler(index, data, options = {}) {
   let payload = Proto.lookup('codec.QryConversationsResp');
-  let { conversations, isFinished } = payload.decode(data);
+  let decoded = payload.decode(data);
+  let { conversations, isFinished, ownerBusinessList, ownerListCursor } = decoded;
+  const hasPairUnread = Object.prototype.hasOwnProperty.call(decoded, 'pairUnread');
   conversations = await tools.formatConversations(conversations, options);
-  return { conversations, isFinished, index };
+  return {
+    conversations,
+    isFinished,
+    ...(ownerBusinessList === true ? { ownerBusinessList: true } : {}),
+    ...(ownerListCursor ? { ownerListCursor } : {}),
+    ...(hasPairUnread ? { pairUnread: Boolean(decoded.pairUnread) } : {}),
+    index
+  };
 }
 function getChatroomAttrsHandler(index, data, { targetId }) {
   let payload = Proto.lookup('codec.SyncChatroomAttResp');

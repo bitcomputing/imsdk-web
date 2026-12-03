@@ -8,7 +8,7 @@ import query from '../src/socket/encoder/query.js';
 import WebConversation from '../src/client/web/conversation.js';
 import { COMMAND_TOPICS, EVENT, MESSAGE_TYPE, SIGNAL_NAME } from '../src/enum.js';
 
-const { CONVERSATIONS, REMOVE_CONVERSATION, CLEAR_UNREAD } = COMMAND_TOPICS;
+const { CONVERSATIONS, GET_CONVERSATION, REMOVE_CONVERSATION, CLEAR_UNREAD } = COMMAND_TOPICS;
 const pair = { type: 'avatar_pair_group', businessId: 'pair', avatarIds: ['a', 'b'], readOnly: true };
 const pairWire = { channelType: 2, targetId: 'pair-group', business: pair, unreadCount: 3, undisturbType: 1, sortTime: 100 };
 const context = {
@@ -65,7 +65,7 @@ test('owner list uses the existing pagination and channel/tag request fields', a
   const body = Proto.lookup('codec.QueryMsgBody').decode(buffer);
   const request = Proto.lookup('codec.QryConversationsReq').decode(body.data);
   assert.equal(body.targetId, 'owner');
-  assert.deepEqual({ ...request }, { startTime: 456, count: 9, order: 1, channelType: 2, tag: 'tag', exceptTag: 'except' });
+  assert.deepEqual({ ...request }, { startTime: 456, count: 9, order: 1, channelType: 2, tag: 'tag', exceptTag: 'except', kinds: [] });
 });
 
 function client() {
@@ -272,4 +272,65 @@ test('business metadata does not change the original clear-unread choices', asyn
       assert.equal(row.latestReadIndex, mentionClearType === 0 ? 7 : 0);
     }
   }
+});
+
+test('IM-server sta owner list negotiation, cursor, kinds, pairUnread, and DownMsg business round-trip', async () => {
+  const { buffer } = await query({
+    data: {
+      topic: CONVERSATIONS, userId: 'owner', time: 0, count: 50, order: 0,
+      ownerBusinessList: true, ownerListCursor: 'cur-1', kinds: ['avatar_pair_group'], checkPairUnread: true,
+    },
+    index: 9,
+  }, context);
+  const env = Proto.lookup('codec.QueryMsgBody').decode(buffer);
+  const req = Proto.lookup('codec.QryConversationsReq').decode(env.data);
+  assert.equal(req.ownerBusinessList, true);
+  assert.equal(req.ownerListCursor, 'cur-1');
+  assert.deepEqual(req.kinds, ['avatar_pair_group']);
+  assert.equal(req.checkPairUnread, true);
+
+  // QryConverReq carries ownerBusinessList=52 and subChannel=5
+  const single = await query({
+    data: { topic: GET_CONVERSATION, userId: 'owner', conversation: { conversationType: 1, conversationId: 'ma1', subChannel: '', ownerBusinessList: true } },
+    index: 10,
+  }, context);
+  const singleEnv = Proto.lookup('codec.QueryMsgBody').decode(single.buffer);
+  const singleReq = Proto.lookup('codec.QryConverReq').decode(singleEnv.data);
+  assert.equal(singleReq.ownerBusinessList, true);
+  assert.equal(singleReq.targetId, 'ma1');
+
+  // QryConversationsResp distinguishes unset pairUnread (undefined) from explicit false
+  const Resp = Proto.lookup('codec.QryConversationsResp');
+  const Ack = Proto.lookup('codec.QueryAckMsgBody');
+  const cache = new Map([[11, { topic: CONVERSATIONS, targetId: 'owner' }], [12, { topic: CONVERSATIONS, targetId: 'owner' }]]);
+  const noPairBytes = Ack.encode(Ack.create({
+    index: 11, code: 0, timestamp: 1,
+    data: Resp.encode(Resp.create({ ownerBusinessList: true, ownerListCursor: 'next-1', isFinished: false })).finish(),
+  })).finish();
+  const decodedNoPair = await queryAck(noPairBytes, { cache, currentUser: context.getCurrentUser(), io: context });
+  assert.equal(decodedNoPair.ownerBusinessList, true);
+  assert.equal(decodedNoPair.ownerListCursor, 'next-1');
+  assert.equal('pairUnread' in decodedNoPair, false);
+
+  const falsePairBytes = Ack.encode(Ack.create({
+    index: 12, code: 0, timestamp: 1,
+    data: Resp.encode(Resp.create({ ownerBusinessList: true, isFinished: true, pairUnread: false })).finish(),
+  })).finish();
+  const decodedFalsePair = await queryAck(falsePairBytes, { cache, currentUser: context.getCurrentUser(), io: context });
+  assert.equal(decodedFalsePair.pairUnread, false);
+
+  // DownMsg.conversationBusiness (tag 39) surfaces as message.business
+  const DownMsg = Proto.lookup('codec.DownMsg');
+  const rawDown = DownMsg.decode(DownMsg.encode(DownMsg.create({
+    targetId: 'ma1', type: 1, msgId: 'm1', msgType: 'jg:text', msgTime: 100, senderId: 'ma1',
+    msgContent: new TextEncoder().encode(JSON.stringify({ content: 'hi' })),
+    conversationBusiness: { type: 'owner_avatar_dm' },
+  })).finish());
+  const msgSetBytes = Ack.encode(Ack.create({
+    index: 13, code: 0, timestamp: 1,
+    data: Proto.lookup('codec.DownMsgSet').encode(Proto.lookup('codec.DownMsgSet').create({ msgs: [rawDown], isFinished: true })).finish(),
+  })).finish();
+  cache.set(13, { topic: 'sync_msgs', targetId: 'owner' });
+  const synced = await queryAck(msgSetBytes, { cache, currentUser: context.getCurrentUser(), io: context });
+  assert.equal(synced.messages[0].business?.type, 'owner_avatar_dm');
 });

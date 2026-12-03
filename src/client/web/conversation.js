@@ -189,6 +189,7 @@ export default function(io, emitter){
     if(utils.isEqual(message.name, MESSAGE_TYPE.CLEAR_UNREAD)){
       let { content } = message;
       let { conversations } = content;
+      conversations = utils.isArray(conversations) ? conversations : [conversations];
       let currentUser = io.getCurrentUser();
       let list = conversationUtils.read(conversations, currentUser.mentionClearType);
       emitter.emit(EVENT.CONVERSATION_CLEARUNREAD, { conversations });
@@ -254,9 +255,9 @@ export default function(io, emitter){
         return reject(error);
       }
 
-      const { count = 50, time = 0, conversationType, tag, exceptTag, order = CONVERSATION_ORDER.FORWARD } = params;
+      const { count = 50, time = 0, conversationType, tag, exceptTag, order = CONVERSATION_ORDER.FORWARD, ownerBusinessList, ownerListCursor, kinds, checkPairUnread } = params;
       const user = io.getCurrentUser({ ignores: [] });
-      const _params = { topic: COMMAND_TOPICS.CONVERSATIONS, time, count, order, userId: user.id, conversationType, tag, exceptTag };
+      const _params = { topic: COMMAND_TOPICS.CONVERSATIONS, time, count, order, userId: user.id, conversationType, tag, exceptTag, ownerBusinessList, ownerListCursor, kinds, checkPairUnread };
       io.sendCommand(SIGNAL_CMD.QUERY, _params, (result) => {
         if (!matchesConnection(user)) return reject(ErrorType.CONNECTION_NOT_READY);
         if (!result) return reject(ErrorType.CONNECTION_NOT_READY);
@@ -265,13 +266,21 @@ export default function(io, emitter){
           return reject({code, msg});
         }
         const { conversations, isFinished } = result;
-        if (utils.isUndefined(conversationType)) conversationUtils.setSynced();
-        if (!utils.isUndefined(conversationType)) {
-          conversations.forEach(row => { row.unreadCount = Math.max(0, row.unreadCount); });
-          conversations.reverse();
+        if (!checkPairUnread) {
+          if (utils.isUndefined(conversationType)) conversationUtils.setSynced();
+          if (!utils.isUndefined(conversationType)) {
+            conversations.forEach(row => { row.unreadCount = Math.max(0, row.unreadCount); });
+            conversations.reverse();
+          }
+          conversationUtils.add(conversations);
         }
-        conversationUtils.add(conversations);
-        resolve({ conversations: utils.clone(conversations), isFinished });
+        resolve({
+          conversations: utils.clone(conversations),
+          isFinished,
+          ...(result.ownerBusinessList === true ? { ownerBusinessList: true } : {}),
+          ...(result.ownerListCursor ? { ownerListCursor: result.ownerListCursor } : {}),
+          ...(typeof result.pairUnread === 'boolean' ? { pairUnread: result.pairUnread } : {}),
+        });
       });
     });
   };

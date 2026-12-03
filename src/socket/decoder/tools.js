@@ -10,7 +10,7 @@ async function msgFormat(msg, { currentUser, io }) {
         senderId, unreadIndex, memberCount, referMsg, readCount, msgId, msgTime, 
         msgType, msgContent, type: conversationType, targetId: conversationId, mentionInfo, 
         isSend, msgIndex, isRead, flags, targetUserInfo, groupInfo,
-        grpMemberInfo, destroyTime, lifeTimeAfterRead, readTime, friendInfo, subChannel
+        grpMemberInfo, destroyTime, lifeTimeAfterRead, readTime, friendInfo, subChannel, conversationBusiness
     } = msg;
   let content = '';
   if (msgContent && msgContent.length > 0) {
@@ -127,6 +127,7 @@ async function msgFormat(msg, { currentUser, io }) {
     conversationType,
     conversationId,
     ...(subChannel ? { subChannel } : {}),
+    ...(conversationBusiness?.type ? { business: conversationBusiness } : {}),
     conversationTitle: '',
     conversationPortrait: '',
     conversationExts: {},
@@ -237,12 +238,14 @@ async function msgFormat(msg, { currentUser, io }) {
 
   if (utils.isEqual(MESSAGE_TYPE.CLEAR_UNREAD, msgType)) {
     let { conversations } = content;
-    conversations = utils.map(conversations, ({ channel_type, target_id, latest_read_index, sub_channel }) => {
+    conversations = utils.map(conversations, ({ channel_type, target_id, latest_read_index, sub_channel, business_id, kind }) => {
       return {
         conversationType: channel_type,
         conversationId: target_id,
         unreadIndex: latest_read_index,
         ...(sub_channel ? { subChannel: sub_channel } : {}),
+        ...(business_id ? { businessId: business_id } : {}),
+        ...(kind ? { kind } : {}),
       };
     });
     utils.extend(content, { conversations });

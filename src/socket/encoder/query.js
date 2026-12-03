@@ -32,7 +32,7 @@ export default async function getQueryBody({ data, callback, index }, io){
   }
 
   if(utils.isInclude([COMMAND_TOPICS.PUBLIC_CONVERSATIONS, COMMAND_TOPICS.CONVERSATIONS], topic)){
-    let { count, time, order, conversationType, tag, exceptTag } = data;
+    let { count, time, order, conversationType, tag, exceptTag, ownerBusinessList, ownerListCursor, kinds, checkPairUnread } = data;
     targetId = userId;
     let codec = Proto.lookup('codec.QryConversationsReq');
     let content = {
@@ -49,18 +49,31 @@ export default async function getQueryBody({ data, callback, index }, io){
     if(exceptTag){
       utils.extend(content, { exceptTag });
     }
+    if(ownerBusinessList === true){
+      utils.extend(content, { ownerBusinessList: true });
+    }
+    if(ownerListCursor){
+      utils.extend(content, { ownerListCursor });
+    }
+    if(utils.isArray(kinds) && kinds.length){
+      utils.extend(content, { kinds });
+    }
+    if(checkPairUnread === true){
+      utils.extend(content, { checkPairUnread: true });
+    }
     let message = codec.create(content);
     buffer = codec.encode(message).finish();
   }
   
   if(utils.isEqual(COMMAND_TOPICS.GET_CONVERSATION, topic)){
     let {  conversation, userId } = data;
-    let { conversationId, conversationType, subChannel } = conversation;
+    let { conversationId, conversationType, subChannel, ownerBusinessList } = conversation;
     let codec = Proto.lookup('codec.QryConverReq');
     let message = codec.create({ 
       channelType: conversationType,
       targetId: conversationId,
-      subChannel
+      subChannel,
+      ...(ownerBusinessList === true ? { ownerBusinessList: true } : {})
     });
     targetId = userId;
     buffer = codec.encode(message).finish();

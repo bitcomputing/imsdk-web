@@ -25,20 +25,27 @@ SDK 直接透传 `business`，查询参数、缓存和清未读逻辑沿用现�
 | 协议 | 字段 | 用途 |
 | --- | --- | --- |
 | `Conversation` | `business(23)` | 可选对象。`type` 是分类，兼容字段为 `businessId`、`avatarIds`、`readOnly` |
+| `DownMsg` | `conversationBusiness(39)` | 实时推送/同步消息携带的会话业务类型提示 |
+| `QryConversationsReq` | `ownerBusinessList(52)` / `ownerListCursor(53)` / `kinds(54)` / `checkPairUnread(55)` | 协商主人业务列表、游标分页、按类型过滤、查询「分身之间」是否有未读 |
+| `QryConversationsResp` | `ownerBusinessList(3)` / `ownerListCursor(4)` / `pairUnread(5)` | 协商结果、下一页游标、文件夹未读布尔值（optional） |
+| `QryConverReq` | `ownerBusinessList(52)` / `subChannel(5)` | 主人单条受保护会话详情查询 |
+| `OwnerConversationReadReq/Resp` | 主题 `owner_conversation_read` | 统一推进三类主人会话已读并跨端广播 `jg:clearunread` |
+| `ConversationBusiness` | 主题 `owner_dm_remove` | 按 `businessId` 隐藏/删除主人与分身单聊 |
 
-早期本地预览版使用过分类开关及协议版本字段。升级时与配套 IM-server 一起切换，并从 SDK 初始化参数里删除旧开关。已登录的旧客户端也可能收到本人已授权的分身会话，切换前核对页面的分类和过滤规则。App-Key HTTP 查询沿用原有可见范围。
+升级时与配套 `IM-server` (`sta`) 一起切换。App-Key HTTP 查询沿用原有可见范围。
 
-用已有会话操作管理自己的行，仍使用原有字段和 WebSocket 主题。
+主人会话管理入口如下：
 
-| Web SDK | 主题 | 沿用参数与行为 |
+| Web SDK | 主题 | 行为 |
 | --- | --- | --- |
-| `getConversation(row)` | `qry_conver` | 主人用普通会话详情调用，返回 `{ conversation }`，包括原生未读位置及受保护会话的 `business` 分类 |
-| `getTopConversations()` | `qry_top_convers` | 按原有置顶排序和分页查询本人可见的置顶会话 |
-| `clearUnreadcount(row)` | `clear_unread` | 用原有 `unreadIndex` 参数，可从列表或详情的 `latestUnreadIndex` 取得。SDK 沿用原有清读配置，正值清到该位置，`0` 清当前会话的全部未读 |
-| `removeConversation([row])` | `del_convers` | 删除本人列表行。历史、群成员、对方列表各自保留。之后有消息入账时按普通会话规则恢复 |
-| `markUnread({ ...row, unreadTag: 1 })` | `mark_unread` | 设置本人会话的原生手动未读标记 |
-| `setTopConversation({ ...row, isTop: true })` | `top_convers` | 更新本人置顶；新列表读取 `isTop` |
-| `disturbConversation({ ...row, undisturbType: 1 })` | `undisturb_convers` | 更新本人免打扰，`1` 开启、`0` 关闭。列表返回实际设置值 |
+| `getConversations({ ownerBusinessList: true, kinds, ownerListCursor, checkPairUnread })` | `qry_convers` | 按类型查询首页或「分身之间」列表，或独立查询 `pairUnread` |
+| `getConversation({ ...row, ownerBusinessList: true })` | `qry_conver` | 主人单条受保护会话详情查询，未授权/非本人目标仍被服务端拦截 |
+| `sendMessage`（私聊/群聊） | `p_msg` / `g_msg` | 与普通会话一致，主人可直接发消息给 `mindlink_group` / `owner_avatar_dm`；`avatar_pair_group` 及已注销分身拒绝发送，外人全部拦截 |
+| `getMessages` | `qry_hismsgs` | 与普通会话一致，主人可直接拉取三类会话的原生历史记录，外人全部拦截 |
+| `clearUnreadcount(row)` | `clear_unread` | 与普通会话一致，统一使用原生 `unreadIndex` 清理三类主人会话未读并跨端广播 `jg:clearunread` |
+| `removeConversation([row])` | `del_convers` | 与普通会话一致，支持删除 `owner_avatar_dm`（隐藏列表行、保留历史）；`mindlink_group` / `avatar_pair_group` 拒绝删除 |
+| `setTopConversation` / `markUnread` | `top_convers` / `mark_unread` | 与普通会话一致，主人可置顶 `mindlink_group` / `owner_avatar_dm`、标记未读 |
+| `disturbConversation({ ...row, undisturbType })` | `undisturb_convers` | 对 `mindlink_group` / `owner_avatar_dm` 开放免打扰开关，`avatar_pair_group` 永久静音拒绝解禁 |
 
 以上操作使用登录用户身份、目标和原生会话类型。详情、清未读和删除保留普通会话的 `subChannel`。详情查询只对已登录主人开放本人受保护会话，批量与服务端内部查询沿用原有权限。私有目标校验归属及读权限，主人对分身对的只读状态只限制发送。签名历史、受保护消息发送、附件授权继续走现有业务入口。本次开放的是已认证 SDK 对自己的会话行的管理权限，App-Key HTTP 原有的私有目标限制继续生效。
 

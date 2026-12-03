@@ -635,6 +635,10 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           senderInfo: {
             type: "UserInfo",
             id: 38
+          },
+          conversationBusiness: {
+            type: "ConversationBusiness",
+            id: 39
           }
         }
       },
@@ -875,6 +879,23 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           exceptTag: {
             type: "string",
             id: 8
+          },
+          ownerBusinessList: {
+            type: "bool",
+            id: 52
+          },
+          ownerListCursor: {
+            type: "string",
+            id: 53
+          },
+          kinds: {
+            rule: "repeated",
+            type: "string",
+            id: 54
+          },
+          checkPairUnread: {
+            type: "bool",
+            id: 55
           }
         },
         reserved: [
@@ -886,6 +907,13 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
         ]
       },
       QryConversationsResp: {
+        oneofs: {
+          _pairUnread: {
+            oneof: [
+              "pairUnread"
+            ]
+          }
+        },
         fields: {
           conversations: {
             rule: "repeated",
@@ -895,20 +923,67 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           isFinished: {
             type: "bool",
             id: 2
+          },
+          ownerBusinessList: {
+            type: "bool",
+            id: 3
+          },
+          ownerListCursor: {
+            type: "string",
+            id: 4
+          },
+          pairUnread: {
+            type: "bool",
+            id: 5,
+            options: {
+              proto3_optional: true
+            }
           }
-        },
-        reserved: [
-          [
-            3,
-            3
-          ],
-          "businessVersion",
-          [
-            4,
-            4
-          ],
-          "pairHasNew"
-        ]
+        }
+      },
+      OwnerConversationReadReq: {
+        fields: {
+          conversationId: {
+            type: "string",
+            id: 1
+          },
+          seenSeq: {
+            type: "string",
+            id: 2
+          }
+        }
+      },
+      OwnerConversationReadResp: {
+        fields: {
+          conversationId: {
+            type: "string",
+            id: 1
+          },
+          targetId: {
+            type: "string",
+            id: 2
+          },
+          seenSeq: {
+            type: "string",
+            id: 3
+          },
+          latestSeq: {
+            type: "string",
+            id: 4
+          },
+          readIndex: {
+            type: "int64",
+            id: 5
+          },
+          kind: {
+            type: "string",
+            id: 6
+          },
+          channelType: {
+            type: "ChannelType",
+            id: 7
+          }
+        }
       },
       ClearUnreadReq: {
         fields: {
@@ -1689,6 +1764,10 @@ const $root = ($protobuf.roots["default"] || ($protobuf.roots["default"] = new $
           subChannel: {
             type: "string",
             id: 5
+          },
+          ownerBusinessList: {
+            type: "bool",
+            id: 52
           }
         }
       },

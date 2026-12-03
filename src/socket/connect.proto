@@ -200,6 +200,7 @@ message DownMsg{
     int64 readTime = 36;
     FriendInfo friendInfo = 37;
     UserInfo senderInfo = 38;
+    ConversationBusiness conversationBusiness = 39;
 }
 message FriendInfo{
     string friendId = 1;
@@ -286,15 +287,33 @@ message QryConversationsReq{
     string exceptTag = 8;
     reserved 9;
     reserved "includeBusiness";
+    bool ownerBusinessList = 52;
+    string ownerListCursor = 53;
+    repeated string kinds = 54;
+    bool checkPairUnread = 55;
 }
 
 message QryConversationsResp{
     repeated Conversation conversations = 1;
     bool isFinished = 2;
-    reserved 3;
-    reserved "businessVersion";
-    reserved 4;
-    reserved "pairHasNew";
+    bool ownerBusinessList = 3;
+    string ownerListCursor = 4;
+    optional bool pairUnread = 5;
+}
+
+message OwnerConversationReadReq {
+    string conversationId = 1;
+    string seenSeq = 2;
+}
+
+message OwnerConversationReadResp {
+    string conversationId = 1;
+    string targetId = 2;
+    string seenSeq = 3;
+    string latestSeq = 4;
+    int64 readIndex = 5;
+    string kind = 6;
+    ChannelType channelType = 7;
 }
 message ClearUnreadReq{
     repeated Conversation conversations = 1;
@@ -550,6 +569,7 @@ message QryConverReq{
   string targetId = 1;
   ChannelType channelType = 2;
   string subChannel = 5;
+  bool ownerBusinessList = 52;
 }
 
 message SyncChatroomAttResp{
